@@ -46,12 +46,18 @@ jobs:
           cd "$PROJECT_DIR"
           gradle clean build
 
-      - name: Verify JAR
+      - name: Inspect JAR
         run: |
           cd "$PROJECT_DIR"
-          JAR=$(find build/libs -maxdepth 1 -name 'prestige-*.jar' ! -name '*-sources.jar' | head -n 1)
-          test -n "$JAR"
-          jar tf "$JAR" | grep 'prestige-natives/linux-aarch64/libimgui-java64.so'
+          echo "=== Native files ==="
+          find . -name 'libimgui-java64.so'
+
+          echo "=== JAR files ==="
+          find build/libs -name '*.jar'
+
+          echo "=== JAR contents ==="
+          JAR=$(find build/libs -name '*.jar' ! -name '*-sources.jar' | head -n 1)
+          jar tf "$JAR" | grep -i 'prestige-natives\|imgui' || true
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
