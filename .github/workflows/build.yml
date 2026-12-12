@@ -1,5 +1,5 @@
 
-name: Build OpenPrestige
+name: Build OpenPrestige ARM64
 
 on:
   workflow_dispatch:
@@ -11,8 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -23,35 +22,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Extract ZIP
+      - name: Extract Source
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "ZIP source tidak ditemukan!"
-            exit 1
-          fi
-          unzip -q "$ZIP" -d extracted
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' -type f | head -n 1)
+          unzip -q "$ZIP" -d source
 
-      - name: Build
+      - name: Locate Project
         run: |
-          PROJECT=$(find extracted -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)
-          if [ -z "$PROJECT" ]; then
-            echo "build.gradle tidak ditemukan!"
-            exit 1
-          fi
-          cd "$(dirname "$PROJECT")"
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew build
-          else
-            gradle build
-          fi
+          PROJECT=$(find source -name build.gradle -print -quit)
+          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> $GITHUB_ENV
+
+      - name: Build ARM64 ImGui
+        working-directory: ${{ github.workspace }}
+        run: |
+          cd "$PROJECT_DIR"
+          python3 scripts/build_release_imgui.py --platform linux-aarch64
+
+      - name: Build Client
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew clean build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: OpenPrestige-Build
-          path: extracted/**/build/libs/*.jar
+          name: OpenPrestige-ARM64
+          path: source/**/build/libs/*.jar
           if-no-files-found: error
